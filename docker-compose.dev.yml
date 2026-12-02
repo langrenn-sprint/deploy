@@ -1,0 +1,77 @@
+# Dev override: build from the local repos next to deploy/ and reload on code changes.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+#
+# Or put this line in .env so plain "docker compose up --build" uses it:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml
+#
+# Only the source folder is mounted, so the image's .venv is kept.
+# Rebuild (--build) after changing dependencies (pyproject.toml / uv.lock).
+
+x-uvicorn-reload: &uvicorn-reload
+  command:
+    - /app/.venv/bin/uvicorn
+    - app:api
+    - --host=0.0.0.0
+    - --port=8000
+    - --log-config=logging.yaml
+    - --reload
+    - --reload-dir=/app/app
+
+services:
+  event-service-gui:
+    image: event-service-gui:dev
+    build: ../event-service-gui
+    volumes:
+      - ../event-service-gui/event_service_gui:/app/event_service_gui
+    # One worker, restart on Python changes. Jinja templates reload on their own.
+    command:
+      - /app/.venv/bin/gunicorn
+      - event_service_gui:create_app
+      - --config=event_service_gui/gunicorn_config.py
+      - --worker-class=aiohttp.GunicornWebWorker
+      - --workers=1
+      - --reload
+
+  event-service:
+    image: event-service:dev
+    build: ../event-service
+    volumes:
+      - ../event-service/app:/app/app
+    <<: *uvicorn-reload
+
+  race-service:
+    image: race-service:dev
+    build: ../race-service
+    volumes:
+      - ../race-service/app:/app/app
+    <<: *uvicorn-reload
+
+  photo-service:
+    image: photo-service:dev
+    build: ../photo-service
+    volumes:
+      - ../photo-service/app:/app/app
+    <<: *uvicorn-reload
+
+  competition-format-service:
+    image: competition-format-service:dev
+    build: ../competition-format-service
+    volumes:
+      - ../competition-format-service/app:/app/app
+    <<: *uvicorn-reload
+
+  user-service:
+    image: user-service:dev
+    build: ../user-service
+    volumes:
+      - ../user-service/app:/app/app
+    <<: *uvicorn-reload
+
+  # No reloader installed here: code is mounted, restart to pick up changes:
+  #   docker compose restart integration-service
+  integration-service:
+    image: integration-service:dev
+    build: ../integration-service
+    volumes:
+      - ../integration-service/integration_service:/app/integration_service

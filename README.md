@@ -79,6 +79,21 @@ docker compose up race-service competition-format-service photo-service user-ser
 
 ```
 
+## Utviklingsmodus (lokal kode, hot reload)
+
+`docker-compose.dev.yml` bygger tjenestene fra de lokale repoene ved siden av `deploy/` og monterer kildekoden inn i containerne. Bare for utvikling, ikke på server.
+
+```Shell
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+Eller legg `COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml` i `.env`, så holder `docker compose up --build`.
+
+- API-tjenestene (event, race, photo, competition-format, user) og event-service-gui starter på nytt automatisk ved endringer i koden. Endringer i templates i GUI-et vises uten omstart.
+- integration-service har ikke automatisk omstart: `docker compose restart integration-service`.
+- Etter endringer i avhengigheter (`pyproject.toml`/`uv.lock`): kjør på nytt med `--build`.
+- Dev-imagene heter `<tjeneste>:dev` og erstatter ikke `ghcr.io/...:latest`.
+
 ## Overgang fra result-service-gui (én GUI)
 
 result-service-gui er slått sammen med event-service-gui (langrenn-sprint/event-service-gui#227), og
