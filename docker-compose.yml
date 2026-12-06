@@ -1,5 +1,6 @@
 services:
   event-service-gui:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/event-service-gui:latest
     ports:
       - 8080:8080
@@ -46,6 +47,7 @@ services:
       - "user-service"
       - "mongodb"
   event-service:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/event-service:latest
     ports:
       - 8082:8000
@@ -66,6 +68,7 @@ services:
       - "user-service"
       - "mongodb"
   race-service:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/race-service:latest
     ports:
       - 8088:8000
@@ -89,6 +92,7 @@ services:
       - "user-service"
       - "mongodb"
   photo-service:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/photo-service:latest
     ports:
       - 8092:8000
@@ -109,6 +113,7 @@ services:
       - "user-service"
       - "mongodb"
   competition-format-service:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/competition-format-service:latest
     ports:
       - 8094:8000
@@ -129,6 +134,7 @@ services:
       - user-service
       - mongodb
   user-service:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/user-service:latest
     ports:
       - 8086:8000
@@ -148,6 +154,7 @@ services:
     depends_on:
       - "mongodb"
   integration-service:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/integration-service:latest
     volumes:
       - type: bind
@@ -192,6 +199,7 @@ services:
       - "race-service"
       - "user-service"
   mongodb:
+    restart: unless-stopped  # start again after a crash or a reboot
     image: mongo:7-jammy
     ports:
       - 127.0.0.1:27017:27017 # only reachable from the VM itself, never from the internet
