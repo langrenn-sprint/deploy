@@ -31,8 +31,10 @@ set -a
 source .env
 set +a
 docker compose pull
-docker compose up &
-docker compose up photo-service race-service event-service competition-format-service user-service mongodb photo-service-gui integration-service video-service-capture
+docker compose up -d
+# integration-service (bilder til Google Cloud Storage) er valgfri: den starter bare med
+# COMPOSE_PROFILES=integration i .env (slik .env.example har det). Tom verdi: uten bilder,
+# og da trengs ikke ./files og application_default_credentials.json.
 ```
 
 4. Backup og systemstatus (på VM-en, i deploy-folderen). Detaljer under [Backup](#backup-uten-nedetid).
@@ -78,7 +80,7 @@ sudo chmod -R 777 files
 Starte opp minimum alle services
 ```Shell
 docker compose pull && docker compose up -d # Henter siste versjon av containere og starter dem
-docker compose up race-service competition-format-service photo-service user-service event-service mongodb event-service-gui integration-service # starte tjenester individuelt
+docker compose up -d event-service-gui # bare GUI-et og tjenestene det trenger (depends_on)
 
 ```
 

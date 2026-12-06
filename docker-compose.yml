@@ -156,6 +156,9 @@ services:
   integration-service:
     restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/integration-service:latest
+    # Optional: photos from the camera folder to Google Cloud Storage. Starts only with
+    # the profile on, e.g. COMPOSE_PROFILES=integration in .env (see README).
+    profiles: ["integration"]
     volumes:
       - type: bind
         source: ${LOCAL_PHOTO_DIRECTORY:?}

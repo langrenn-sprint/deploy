@@ -101,11 +101,18 @@ for key in JWT_EXP_DELTA_SECONDS JWT_MAX_SESSION_SECONDS; do
     [[ -z $val || $val =~ ^0*[1-9][0-9]*$ ]] || error "$key must be a positive number of seconds"
 done
 
-# 4. Bind-mounted files and folders (long syntax "source:" in docker-compose.yml).
+# 4. Bind-mounted files and folders (long syntax "source:" in docker-compose.yml),
+# of the services that run: a service in a profile that is not on (COMPOSE_PROFILES,
+# e.g. integration-service) is not started, so its mounts are not needed.
 # Mounts listed here must be folders, all others files. Add new folder mounts here.
 # shellcheck disable=SC2016  # matched literally against docker-compose.yml
 DIR_MOUNTS=('./status' '${LOCAL_PHOTO_DIRECTORY:?}')
-while read -r line; do
+ACTIVE_SERVICES=" $(docker compose config --services 2>/dev/null | tr '\n' ' ') "
+declare -A checked=()
+while IFS=$'\t' read -r service line; do
+    [[ $ACTIVE_SERVICES == *" $service "* ]] || continue
+    [[ -z ${checked[$line]:-} ]] || continue
+    checked[$line]=1
     # Replace each ${VAR} once, left to right. Resolved values are not scanned
     # again, so a value that itself contains ${...} cannot loop.
     src='' rest=$line
@@ -125,7 +132,9 @@ while read -r line; do
     elif [[ $want == file && ! -f $src ]]; then
         error "$src is mounted by docker-compose.yml and must be a file (a folder here is usually created by Docker when the file was missing)"
     fi
-done < <(sed -nE 's/^[[:space:]]*source:[[:space:]]*//p' docker-compose.yml | sort -u)
+done < <(awk '/^  [a-z0-9-]+:$/ { service = $1; sub(/:$/, "", service) }
+              /^[[:space:]]*source:/ { sub(/^[[:space:]]*source:[[:space:]]*/, ""); print service "\t" $0 }' \
+          docker-compose.yml | sort -u)
 [[ ! -f application_default_credentials.json ]] || check_private application_default_credentials.json
 
 # 5. Backup to Google Cloud Storage.

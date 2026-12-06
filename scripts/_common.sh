@@ -61,8 +61,10 @@ env_load() {
     done
     while IFS= read -r line; do
         key=${line%%=*}
+        # COMPOSE_* are compose's own (it adds COMPOSE_PROJECT_NAME itself):
+        # always a variable of their own, never part of the previous value.
         if [[ $line == *=* && -z ${ENV_RESOLVED[$key]+set} &&
-            ($env_keys == *" $key "* || $proc_keys == *" $key "*) ]]; then
+            ($env_keys == *" $key "* || $proc_keys == *" $key "* || $key == COMPOSE_* ) ]]; then
             ENV_RESOLVED[$key]=${line#*=}
             prev=$key
             continue
