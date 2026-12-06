@@ -41,6 +41,8 @@ services:
     depends_on:
       - "competition-format-service"
       - "event-service"
+      - "photo-service"  # the GUI's per-event settings
+      - "race-service"
       - "user-service"
       - "mongodb"
   event-service:
@@ -184,6 +186,11 @@ services:
       - GOOGLE_CLOUD_PROJECT=${GOOGLE_CLOUD_PROJECT:?}
       - GOOGLE_STORAGE_BUCKET=${GOOGLE_STORAGE_BUCKET:?}
       - GOOGLE_STORAGE_SERVER=${GOOGLE_STORAGE_SERVER:?}
+    depends_on:
+      - "event-service"
+      - "photo-service"
+      - "race-service"
+      - "user-service"
   mongodb:
     image: mongo:7-jammy
     ports:

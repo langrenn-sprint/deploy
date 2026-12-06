@@ -8,3 +8,5 @@ status/*
 error.log
 application_default_credentials.json
 photos
+
+*.password
