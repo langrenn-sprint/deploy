@@ -25,9 +25,10 @@ Tjenesten er nede noen sekunder under omstart, så unngå det midt i et løp. De
 gh run list -R langrenn-sprint/event-service-gui --limit 1   # vent til bygget er ferdig
 docker compose pull event-service-gui
 docker compose up -d event-service-gui    # lager ny container bare hvis imaget er endret
+docker image prune -f                     # slett gamle versjoner, se "Rydde" under
 ```
 
-Alle på en gang: `docker compose pull && docker compose up -d`.
+Alle på en gang: `docker compose pull && docker compose up -d && docker image prune -f`.
 
 **Lokalt bygd image** (teste egen kode før merge). Bygg med samme navn som i `docker-compose.yml`:
 
@@ -96,10 +97,24 @@ Eller `COMPOSE_FILE=docker-compose.yml:docker-compose.dev.yml` i `.env`, så hol
 
 ## Rydde
 
-Gamle images tar plass på disken (se ledig disk på systemsiden):
+Alle tjenestene bruker `:latest`. Ved pull (eller lokal build) flyttes taggen til det nye imaget,
+og det gamle blir liggende uten tag (`<none>` i `docker images`). Uten rydding fyller dette disken
+over tid (se ledig disk på systemsiden).
 
 ```Shell
-docker image prune -a      # sletter images som ingen container bruker
+df -h /                    # hvor full er disken
+docker system df           # hvor mye images tar, og hvor mye kan frigjøres (RECLAIMABLE)
+docker image prune -f      # sletter images uten tag; images som er i bruk røres ikke
+docker image prune -af     # sletter også alle images som ingen container bruker
+```
+
+Med `-a` forsvinner også images til tjenester som ikke kjører (f.eks. `mongo-express`); de hentes
+igjen ved neste `pull`/`up`.
+
+Ukentlig rydding med cron, i tilfelle noen glemmer det (søndag kl. 04):
+
+```Shell
+(crontab -l 2>/dev/null; echo "0 4 * * 0 docker image prune -f >/dev/null 2>&1") | crontab -
 ```
 
 Unngå `docker system prune --volumes` på en server i bruk: den sletter også stoppede containere og volumer.
