@@ -16,6 +16,11 @@ services:
         read_only: true
         bind:
           create_host_path: false  # fail instead of creating an empty folder
+      - type: bind  # writable: the system page pauses/resumes backups here (#23)
+        source: ./control
+        target: /app/control
+        bind:
+          create_host_path: false  # fail instead of creating an empty folder
     environment:
       - JWT_SECRET=${JWT_SECRET:?}
       - ADMIN_USERNAME=${ADMIN_USERNAME:?}
@@ -39,6 +44,7 @@ services:
       - INSTANCE_NAME=${INSTANCE_NAME:-}
       - INSTANCE_ROLE=${INSTANCE_ROLE:-unknown}
       - SYSTEM_STATUS_FILE=/app/status/system.json
+      - BACKUP_CONTROL_FILE=/app/control/backup.json
     depends_on:
       - "competition-format-service"
       - "event-service"

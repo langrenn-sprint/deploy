@@ -106,7 +106,7 @@ done
 # e.g. integration-service) is not started, so its mounts are not needed.
 # Mounts listed here must be folders, all others files. Add new folder mounts here.
 # shellcheck disable=SC2016  # matched literally against docker-compose.yml
-DIR_MOUNTS=('./status' '${LOCAL_PHOTO_DIRECTORY:?}')
+DIR_MOUNTS=('./status' './control' '${LOCAL_PHOTO_DIRECTORY:?}')
 ACTIVE_SERVICES=" $(docker compose config --services 2>/dev/null | tr '\n' ' ') "
 declare -A checked=()
 while IFS=$'\t' read -r service line; do

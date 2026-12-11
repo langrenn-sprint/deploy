@@ -5,6 +5,8 @@ backups
 backup-sa.json
 status/*
 !status/.gitkeep
+control/*
+!control/.gitkeep
 error.log
 application_default_credentials.json
 photos

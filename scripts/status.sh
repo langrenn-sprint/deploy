@@ -68,7 +68,10 @@ if [[ -n $running_ids ]]; then
     STATS_JSON=$(docker stats --no-stream --format '{{json .}}' $running_ids 2>/dev/null || true)
 fi
 
-export MONGO_JSON DISK_TOTAL DISK_FREE COMPOSE_SERVICES CONTAINERS_JSON IMAGES_JSON STATS_JSON
+# Backup pause set from the GUI (control/backup.json, issue #23)
+PAUSE_JSON=$(backup_pause control/backup.json)
+
+export MONGO_JSON DISK_TOTAL DISK_FREE COMPOSE_SERVICES CONTAINERS_JSON IMAGES_JSON STATS_JSON PAUSE_JSON
 export STATUS_FILE="$STATUS_DIR/system.json"
 export BACKUP_DIR; BACKUP_DIR=$(env_get BACKUP_DIR backups)
 export INSTANCE_NAME; INSTANCE_NAME=$(env_get INSTANCE_NAME)
@@ -105,6 +108,8 @@ elif args[:1] == ["backup-failed"] and len(args) == 2:
     backup.update(last_attempt=now, last_result="failed", last_error=args[1])
 elif args:
     sys.exit(f"usage: status.sh [backup-ok <file> <seconds> <upload> | backup-failed <message>]")
+
+backup["pause"] = json.loads(env["PAUSE_JSON"])
 
 mongo = None
 for line in reversed(env.get("MONGO_JSON", "").splitlines()):

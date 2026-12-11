@@ -122,3 +122,40 @@ const c = connect('mongodb://127.0.0.1:27017/admin');
 c.auth(process.env.MONGO_INITDB_ROOT_USERNAME, process.env.MONGO_INITDB_ROOT_PASSWORD);
 $js"
 }
+
+# backup_pause [FILE]: print the backup pause as one line of JSON:
+#   {"active": bool, "by": ..., "at": ..., "until": ..., "error": message or null}
+# FILE (default control/backup.json) is written by the GUI's system page (issue #23).
+# Missing file = no pause. An invalid file never stops backups: active false + error.
+backup_pause() {
+    python3 -I - "${1:-control/backup.json}" <<'PY'
+import datetime, json, sys
+
+path = sys.argv[1]
+state = {"active": False, "by": None, "at": None, "until": None, "error": None}
+
+def when(value, field):
+    if value is None:
+        return None
+    t = datetime.datetime.fromisoformat(str(value))
+    if t.tzinfo is None:
+        raise ValueError(f"{field} has no time zone")
+    return t
+
+try:
+    with open(path) as f:
+        data = json.load(f)
+    if not isinstance(data, dict) or not isinstance(data.get("paused", False), bool):
+        raise ValueError('expected an object with "paused": true/false')
+    until = when(data.get("until"), "until")
+    when(data.get("at"), "at")
+    now = datetime.datetime.now(datetime.timezone.utc)
+    state.update(by=data.get("by"), at=data.get("at"), until=data.get("until"),
+                 active=data.get("paused", False) and (until is None or until > now))
+except FileNotFoundError:
+    pass
+except (OSError, ValueError, TypeError) as e:
+    state["error"] = f"{path} is invalid, backups continue: {e}"
+print(json.dumps(state))
+PY
+}

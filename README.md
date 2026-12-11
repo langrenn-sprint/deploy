@@ -394,6 +394,25 @@ Sjekk at det virker etter 5 minutter: `tail backups/backup.log`. Hver linje vise
 Test uten å vente: kjør kommandoen fra cron-linja for hånd. Den skal lage `backup.log` med en OK-linje.
 Tar en dump mer enn ca. 30 sekunder, bør intervallet økes (f.eks. `*/15`).
 
+#### Pause backup
+
+Fra systemsiden i `event-service-gui` (admin) kan backup pauses i 1 time, 24 timer eller til den slås på igjen
+(langrenn-sprint/event-service-gui#245). Siden skriver `control/backup.json`, som er den eneste folderen GUI-et kan
+skrive til på serveren. `backup.sh` hopper over backupen mens pausen gjelder (`SKIP backup paused by …` i
+`backup.log`), og cron-linja står urørt. En utløpt pause regnes som av, og en ødelagt fil stopper aldri backup.
+Format: issue #23.
+
+Uten GUI, på serveren:
+
+```Shell
+# pause til den slås på igjen
+printf '{"paused": true, "by": "%s", "at": "%s", "until": null}' "$USER" "$(date -Iseconds)" > control/backup.json
+# slå på igjen
+rm control/backup.json
+```
+
+Skal backup stoppes helt (f.eks. når serveren ikke er i bruk), fjern cron-linja: `crontab -l | grep -v 'scripts/backup.sh' | crontab -`.
+
 Standard oppbevaring på VM-en: alle dumper i 48 timer, én per dag i 30 dager
 (`BACKUP_KEEP_HOURS` / `BACKUP_KEEP_DAYS` i `.env`).
 

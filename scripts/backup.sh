@@ -10,6 +10,7 @@
 #   3. prunes dumps older than BACKUP_KEEP_HOURS (frequent) / BACKUP_KEEP_DAYS (daily)
 #   4. if BACKUP_GCS_BUCKET is set: uploads new files to Google Cloud Storage (rclone)
 #   5. updates status/system.json (read by the GUI, see scripts/status.sh)
+# Skipped while backups are paused from the GUI's system page (control/backup.json, #23).
 #
 # Settings (environment or .env):
 #   BACKUP_DIR             default: backups
@@ -50,6 +51,22 @@ if ! flock -n 9; then
     log "SKIP previous backup still running"
     exit 0
 fi
+
+# 0. Paused from the GUI? (an invalid control file never stops backups)
+pause_line=$(python3 -I -c '
+import json, sys
+s = json.loads(sys.argv[1])
+if s["active"]:
+    print("SKIP backup paused by %s until %s" % (s["by"] or "?", s["until"] or "turned on again"))
+elif s["error"]:
+    print("WARNING " + s["error"])
+' "$(backup_pause control/backup.json)")
+if [[ $pause_line == SKIP* ]]; then
+    log "$pause_line"
+    scripts/status.sh || log "ERROR could not update status/system.json"
+    exit 0
+fi
+[[ -z $pause_line ]] || log "$pause_line"
 
 # 1. Dump
 ts=$(date +%Y%m%d_%H%M%S)
