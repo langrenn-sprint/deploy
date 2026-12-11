@@ -9,12 +9,13 @@ komprimert fil som kan restores på en ny server eller en lokal PC. **Filene inn
 | Skript | Kjøres på | Hva |
 | --- | --- | --- |
 | `backup.sh` | serveren (cron) | Dump til `backups/`, siste per dag i `backups/daily/`, rydder gamle filer, laster opp til GCS |
-| `pull-backups.sh` | lokal PC (cron) | Henter `backups/` fra serveren med rsync over ssh |
+| `pull-backups.sh` | lokal PC (cron, valgfritt) | Henter `backups/` fra serveren med rsync over ssh, se [under](#valgfritt-kopi-på-lokal-pc) |
 | `fetch-backup.sh` | ny server / lokal PC | Henter en backup fra Google Cloud Storage (uten `gcloud`) |
 | `restore.sh` | ny server / lokal PC | Restorer en dump inn i `mongodb` |
 
-Tre kopier er målet: på serveren, i Google Cloud Storage og på en lokal PC. I tillegg automatisk backup av
-hele serveren hos UpCloud, som gir tilbake `.env`, nginx og sertifikater (det dumpene ikke dekker).
+Backupene ligger på serveren og kopieres automatisk til Google Cloud Storage, så de overlever at serveren
+forsvinner. I tillegg tar UpCloud automatisk backup av hele serveren, som gir tilbake `.env`, nginx og
+sertifikater (det dumpene ikke dekker). En kopi på lokal PC er [valgfri](#valgfritt-kopi-på-lokal-pc).
 
 ## Backup på serveren
 
@@ -106,18 +107,6 @@ gcloud storage buckets add-iam-policy-binding gs://$B --configuration=$C \
 i feil prosjekt: `gcloud config configurations create langrenn-sprint && gcloud auth login`.
 </details>
 
-## Kopi til lokal PC
-
-På PC-en (krever ssh-tilgang til serveren):
-
-```Shell
-crontab -e
-*/5 * * * * BACKUP_SSH_KEY=$HOME/.ssh/key.pem /path/to/deploy/scripts/pull-backups.sh <user>@<server>:<sti til deploy>/backups >> $HOME/langrenn-sprint-backups/pull.log 2>&1
-```
-
-Filene havner i `~/langrenn-sprint-backups` (dumper i 7 dager, daglige beholdes). Kjører serveren som root:
-`root@<server>:/root/deploy/backups`, siden backup-filene bare kan leses av eieren.
-
 ## Restore
 
 På en ny server eller lokal PC: sett opp som i [installasjon.md](installasjon.md) steg 2–3, med
@@ -128,7 +117,7 @@ På en ny server eller lokal PC: sett opp som i [installasjon.md](installasjon.m
 # 1. hent en backup
 scripts/fetch-backup.sh --list                    # fra GCS: krever backup-sa.json og BACKUP_GCS_BUCKET i .env
 f=$(scripts/fetch-backup.sh | tail -n1)           # siste backup til backups/ (eller gi et filnavn fra lista)
-#    eller bruk en fil fra serveren / ~/langrenn-sprint-backups på PC-en
+#    eller bruk en fil fra serveren (backups/), eller fra ~/langrenn-sprint-backups hvis PC-en henter kopier
 # 2. restore og start
 scripts/restore.sh "$f"
 docker compose up -d
@@ -141,3 +130,27 @@ docker compose up -d
 
 **Test restore på en lokal PC før hvert arrangement**, gjerne helt fra GCS som over: da er både
 backupen, opplastingen og nøkkelen sjekket.
+
+## Valgfritt: kopi på lokal PC
+
+**Trengs normalt ikke.** Google Cloud Storage dekker kopien utenfor serveren. Denne kopien er en reserve hvis
+du også vil være uavhengig av Google: f.eks. hvis Google-kontoen eller nøkkelen (`backup-sa.json`) er
+utilgjengelig, eller hvis det ikke er nett til skyen der reserve-PC-en står.
+
+Ulemper å veie mot:
+
+- Personopplysninger lagres på PC-ens disk (GDPR): bruk en PC med kryptert disk, og ikke en delt maskin.
+- Cron-jobben trenger en ssh-nøkkel som kan logge inn på serveren (som root, siden backupene eies av root).
+- PC-en henter bare når den er på. Kjøringer som faller bort hentes inn ved neste kjøring.
+
+Slik virker det: en cron-jobb **på PC-en** kjører `scripts/pull-backups.sh`, som logger inn på serveren med
+ssh og henter nye filer fra `backups/` med rsync. Filene havner i `~/langrenn-sprint-backups`. Dumper
+beholdes i 7 dager (`PULL_KEEP_DAYS`), daglige beholdes alltid. Én gang i døgnet holder:
+
+```Shell
+crontab -e
+0 7 * * * BACKUP_SSH_KEY=$HOME/.ssh/key.pem /path/to/deploy/scripts/pull-backups.sh root@<server>:/root/deploy/backups >> $HOME/langrenn-sprint-backups/pull.log 2>&1
+```
+
+Kjører serveren som egen bruker: `<user>@<server>:/home/<user>/deploy/backups`. Slå av igjen ved å fjerne
+linjen med `crontab -e`.

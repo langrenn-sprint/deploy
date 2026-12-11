@@ -91,6 +91,7 @@ En lokal PC som kan ta over hvis serveren faller ut:
 
 1. Steg 2–4 over, med `INSTANCE_ROLE=standby` og egne hemmeligheter (ikke kopi av `.env` fra serveren).
    Over vanlig http (lokalt nett): `SESSION_COOKIE_SECURE=false`.
-2. Hent backupene fra serveren jevnlig med `scripts/pull-backups.sh`:
-   [backup-og-restore.md](backup-og-restore.md#kopi-til-lokal-pc).
+2. Legg `backup-sa.json` og `BACKUP_GCS_BUCKET` i `.env`, så kan PC-en hente siste backup fra Google Cloud
+   Storage med `scripts/fetch-backup.sh` når det trengs. Valgfritt: hent kopier til PC-en jevnlig, se
+   [backup-og-restore.md](backup-og-restore.md#valgfritt-kopi-på-lokal-pc).
 3. Ved behov: restore siste backup, se [backup-og-restore.md](backup-og-restore.md#restore).
