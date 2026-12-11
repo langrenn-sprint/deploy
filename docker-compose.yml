@@ -3,7 +3,9 @@ services:
     restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/event-service-gui:latest
     ports:
-      - 8080:8080
+      # GUI_PORT in .env: 8081 behind nginx (it keeps 8080 for the redirect), or
+      # 127.0.0.1:8081 so the GUI is reachable only through the proxy.
+      - ${GUI_PORT:-8080}:8080
     volumes:
       - type: bind
         source: ./error.log

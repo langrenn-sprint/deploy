@@ -96,6 +96,9 @@ case $(env_get SESSION_COOKIE_SECURE false) in
     true | false) ;;
     *) error "SESSION_COOKIE_SECURE must be true or false" ;;
 esac
+gui_port=$(env_get GUI_PORT)
+[[ -z $gui_port || $gui_port =~ ^([0-9.]+:)?[0-9]+$ ]] ||
+    error "GUI_PORT must be a port (8081) or address:port (127.0.0.1:8081)"
 for key in JWT_EXP_DELTA_SECONDS JWT_MAX_SESSION_SECONDS; do
     val=$(env_get "$key")
     [[ -z $val || $val =~ ^0*[1-9][0-9]*$ ]] || error "$key must be a positive number of seconds"
