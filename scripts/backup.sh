@@ -31,8 +31,6 @@ KEEP_HOURS=$(env_get BACKUP_KEEP_HOURS 48)
 KEEP_DAYS=$(env_get BACKUP_KEEP_DAYS 30)
 GCS_BUCKET=$(env_get BACKUP_GCS_BUCKET)
 GCS_PREFIX=$(env_get BACKUP_GCS_PREFIX mongo)
-GCS_CREDENTIALS=$(env_get BACKUP_GCS_CREDENTIALS backup-sa.json)
-RCLONE_IMAGE=$(env_get BACKUP_RCLONE_IMAGE rclone/rclone:latest)
 
 umask 077  # dumps contain personal data: readable by the owner only
 mkdir -p "$BACKUP_DIR/daily"
@@ -91,20 +89,10 @@ find "$BACKUP_DIR/daily" -maxdepth 1 -name 'mongo_*.archive.gz' -mtime +"$KEEP_D
 
 # 4. Off-VM copy to Google Cloud Storage
 upload=disabled
-if [[ -n $GCS_BUCKET && ! -f $GCS_CREDENTIALS ]]; then
-    log "ERROR BACKUP_GCS_CREDENTIALS file not found: $GCS_CREDENTIALS"
-    upload=failed
-elif [[ -n $GCS_BUCKET ]]; then
+if [[ -n $GCS_BUCKET ]]; then
     # Only files from the last 24h are considered, so a GCS outage up to a day is
     # caught up automatically. Retention in the bucket: use a GCS lifecycle rule.
-    if docker run --rm --user "$(id -u):$(id -g)" \
-        -v "$BACKUP_DIR:/data:ro" \
-        -v "$(readlink -f "$GCS_CREDENTIALS"):/creds.json:ro" \
-        -e RCLONE_CONFIG_GCS_TYPE="${BACKUP_RCLONE_TYPE:-google cloud storage}" \
-        -e RCLONE_CONFIG_GCS_SERVICE_ACCOUNT_FILE=/creds.json \
-        -e RCLONE_CONFIG_GCS_BUCKET_POLICY_ONLY=true \
-        -e RCLONE_CONFIG=/dev/null \
-        "$RCLONE_IMAGE" copy /data "gcs:$GCS_BUCKET/$GCS_PREFIX" \
+    if rclone_gcs "$BACKUP_DIR" ro copy /data "gcs:$GCS_BUCKET/$GCS_PREFIX" \
         --max-age 24h \
         --include '/mongo_*.archive.gz' --include '/daily/mongo_*.archive.gz' \
         -q; then

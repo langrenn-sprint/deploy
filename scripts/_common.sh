@@ -159,3 +159,25 @@ except (OSError, ValueError, TypeError) as e:
 print(json.dumps(state))
 PY
 }
+
+# rclone_gcs <host_dir> <ro|rw> <rclone args...>: run rclone (in a container) against the
+# backup bucket as remote "gcs:", with <host_dir> mounted at /data. Authenticates with the
+# service account key BACKUP_GCS_CREDENTIALS (default backup-sa.json). Used by backup.sh
+# (upload) and fetch-backup.sh (list/download). Runs as the calling user, so downloaded
+# files are owned by them.
+rclone_gcs() {
+    local dir=$1 mode=$2; shift 2
+    local creds; creds=$(env_get BACKUP_GCS_CREDENTIALS backup-sa.json)
+    if [[ ! -f $creds ]]; then
+        log "ERROR BACKUP_GCS_CREDENTIALS file not found: $creds"
+        return 1
+    fi
+    docker run --rm --user "$(id -u):$(id -g)" \
+        -v "$(readlink -f "$dir"):/data:$mode" \
+        -v "$(readlink -f "$creds"):/creds.json:ro" \
+        -e RCLONE_CONFIG_GCS_TYPE="${BACKUP_RCLONE_TYPE:-google cloud storage}" \
+        -e RCLONE_CONFIG_GCS_SERVICE_ACCOUNT_FILE=/creds.json \
+        -e RCLONE_CONFIG_GCS_BUCKET_POLICY_ONLY=true \
+        -e RCLONE_CONFIG=/dev/null \
+        "$(env_get BACKUP_RCLONE_IMAGE rclone/rclone:latest)" "$@"
+}
