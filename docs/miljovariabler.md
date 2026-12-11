@@ -77,13 +77,24 @@ på innloggingssiden igjen). Etter endring: `docker compose up -d event-service-
 
 ### `GUI_PORT`
 
-Porten GUI-et publiseres på, standard 8080. Bak nginx: 8081, så nginx kan bruke 8080 til videresending
-(se [https.md](https.md#nginx--certbot)). Bare et portnummer.
+Porten GUI-et publiseres på, standard 8080. Med https-profilen: 8081, så nginx kan bruke 8080 til
+videresending (se [https.md](https.md)). Bare et portnummer.
+
+### `PUBLIC_HOSTNAME`, `CERTBOT_EMAIL`
+
+Brukes av https-profilen (nginx + certbot, se [https.md](https.md)). `PUBLIC_HOSTNAME` er domenenavnet GUI-et
+nås på, f.eks. `sprint.example.no`, uten `https://`. `CERTBOT_EMAIL` er valgfri: Let's Encrypt sender varsel
+dit hvis sertifikatet holder på å gå ut.
 
 ### `COMPOSE_PROFILES`
 
-`integration` starter integration-service (bilder til Google Cloud Storage), og krever da `files/`
-(`LOCAL_PHOTO_DIRECTORY`) og `application_default_credentials.json`. Tom: uten bilder.
+Kommaseparert liste med valgfrie deler, f.eks. `integration,https`:
+
+- `integration` starter integration-service (bilder til Google Cloud Storage), og krever da `files/`
+  (`LOCAL_PHOTO_DIRECTORY`) og `application_default_credentials.json`.
+- `https` starter nginx og certbot foran GUI-et, se [https.md](https.md).
+
+Tom: bare kjernetjenestene.
 
 ### `INSTANCE_NAME`, `INSTANCE_ROLE`
 
