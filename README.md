@@ -172,8 +172,9 @@ Hint: bruk copilot for å få CLI kommandoer
    return 301 https://$host$request_uri;
    ```
 5. Valider config og restart Nginx
-6. Sett `GUI_PORT=127.0.0.1:8081` i `.env`, så event-service-gui kjører på port 8081 (ikke 8080) og
-   bare kan nås via nginx. Uten denne får event-service-gui ikke startet («failed to bind host port
+6. Sett `GUI_PORT=8081` i `.env`, så event-service-gui kjører på port 8081 (ikke 8080). Hold 8081
+   stengt i brannmuren hos skyleverandøren (Docker åpner publiserte porter forbi `ufw`), så GUI-et
+   bare nås via nginx. Uten denne får event-service-gui ikke startet («failed to bind host port
    0.0.0.0:8080/tcp: address already in use»), fordi nginx allerede lytter på 8080.
 7. Sett `SESSION_COOKIE_SECURE=true` i `.env` og kjør `docker compose up -d event-service-gui`
 
