@@ -80,7 +80,7 @@ key=$(env_get FERNET_KEY)
 if [[ -n $key && $key != \<*\> ]]; then
     if [[ ${#key} -ne 44 ]] ||
         [[ $(printf '%s' "$key" | tr -- '-_' '+/' | base64 -d 2>/dev/null | wc -c) -ne 32 ]]; then
-        error "FERNET_KEY is not a valid key (44 characters, urlsafe base64 of 32 bytes), see README"
+        error "FERNET_KEY is not a valid key (44 characters, urlsafe base64 of 32 bytes), see docs/miljovariabler.md"
     fi
 fi
 

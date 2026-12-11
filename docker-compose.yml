@@ -42,9 +42,9 @@ services:
       - RACE_HOST_PORT=8000
       - USERS_HOST_SERVER=user-service
       - USERS_HOST_PORT=8000
-      - FERNET_KEY=${FERNET_KEY:-} # encrypts the session cookie, see README
-      - JWT_MAX_SESSION_SECONDS=${JWT_MAX_SESSION_SECONDS:-86400} # max_age of the session cookie, see README
-      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false} # true only behind https, see README
+      - FERNET_KEY=${FERNET_KEY:-} # encrypts the session cookie, see docs/miljovariabler.md
+      - JWT_MAX_SESSION_SECONDS=${JWT_MAX_SESSION_SECONDS:-86400} # max_age of the session cookie, see docs/miljovariabler.md
+      - SESSION_COOKIE_SECURE=${SESSION_COOKIE_SECURE:-false} # true only behind https, see docs/miljovariabler.md
       - INSTANCE_NAME=${INSTANCE_NAME:-}
       - INSTANCE_ROLE=${INSTANCE_ROLE:-unknown}
       - SYSTEM_STATUS_FILE=/app/status/system.json
@@ -152,7 +152,7 @@ services:
       - HOST_SERVER=user-service
       - HOST_PORT=8000
       - JWT_EXP_DELTA_SECONDS=${JWT_EXP_DELTA_SECONDS:?}
-      - JWT_MAX_SESSION_SECONDS=${JWT_MAX_SESSION_SECONDS:-86400} # max session length, see README
+      - JWT_MAX_SESSION_SECONDS=${JWT_MAX_SESSION_SECONDS:-86400} # max session length, see docs/miljovariabler.md
       - JWT_SECRET=${JWT_SECRET:?}
       - ADMIN_USERNAME=${ADMIN_USERNAME:?}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?}
@@ -167,7 +167,7 @@ services:
     restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/integration-service:latest
     # Optional: photos from the camera folder to Google Cloud Storage. Starts only with
-    # the profile on, e.g. COMPOSE_PROFILES=integration in .env (see README).
+    # the profile on, e.g. COMPOSE_PROFILES=integration in .env (see docs/miljovariabler.md).
     profiles: ["integration"]
     volumes:
       - type: bind
