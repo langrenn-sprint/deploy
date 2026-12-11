@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
-# Install a systemd user timer that runs scripts/status.sh every N seconds, so the GUI's
-# system page stays fresh between backups. Run on the VM as the user that owns the deploy
-# folder (must be in the docker group). No root needed, except for enabling "linger" once.
+# Install a systemd timer that runs scripts/status.sh every N seconds, so the GUI's
+# system page stays fresh between backups. Run on the VM as the user that runs the deploy:
+#   - normal user (in the docker group): a systemd *user* timer; sudo once for "linger"
+#   - root: a system timer in /etc/systemd/system
 #
 #   scripts/install-status-timer.sh          # every 30 seconds
 #   scripts/install-status-timer.sh 15       # every 15 seconds
 #   scripts/install-status-timer.sh --remove
 #
-# Check:  systemctl --user list-timers langrenn-status.timer
-# Logs:   journalctl --user -u langrenn-status.service
+# Check:  systemctl [--user] list-timers langrenn-status.timer    (--user unless root)
+# Logs:   journalctl [--user] -u langrenn-status.service
 
 set -euo pipefail
 
 repo=$(readlink -f "$(dirname "$(readlink -f "$0")")/..")
-unit_dir=${UNIT_DIR:-$HOME/.config/systemd/user}
 name=langrenn-status
+if [[ $EUID -eq 0 ]]; then
+    unit_dir=${UNIT_DIR:-/etc/systemd/system}
+    sctl=(systemctl)
+else
+    unit_dir=${UNIT_DIR:-$HOME/.config/systemd/user}
+    sctl=(systemctl --user)
+fi
 
 if [[ ${1:-} == --remove ]]; then
-    systemctl --user disable --now "$name.timer" 2>/dev/null || true
+    "${sctl[@]}" disable --now "$name.timer" 2>/dev/null || true
     rm -f "$unit_dir/$name.service" "$unit_dir/$name.timer"
-    systemctl --user daemon-reload
+    "${sctl[@]}" daemon-reload
     echo "Removed $name.timer"
     exit 0
 fi
@@ -55,12 +62,12 @@ EOF
 
 [[ -n ${UNIT_DIR:-} ]] && { echo "Wrote units to $unit_dir (not enabled)"; exit 0; }
 
-# Keep user services running after logout and across reboots.
-if [[ $(loginctl show-user "$USER" --property=Linger --value 2>/dev/null) != yes ]]; then
+# User timers only: keep them running after logout and across reboots.
+if [[ $EUID -ne 0 && $(loginctl show-user "$USER" --property=Linger --value 2>/dev/null) != yes ]]; then
     echo "Enabling linger for $USER (needs sudo once) ..."
     sudo loginctl enable-linger "$USER"
 fi
 
-systemctl --user daemon-reload
-systemctl --user enable --now "$name.timer"
-systemctl --user list-timers "$name.timer" --no-pager
+"${sctl[@]}" daemon-reload
+"${sctl[@]}" enable --now "$name.timer"
+"${sctl[@]}" list-timers "$name.timer" --no-pager

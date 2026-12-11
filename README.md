@@ -45,10 +45,12 @@ docker compose up -d
 #   INSTANCE_ROLE=production
 mkdir -p backups
 scripts/backup.sh                # test: skal gi en OK-linje
-crontab -e                       # legg til (tilpass stien):
-# */5 * * * * /home/<user>/deploy/scripts/backup.sh >> /home/<user>/deploy/backups/backup.log 2>&1
+# legg inn cron-jobben for brukeren du er logget inn som (root eller vanlig bruker), med riktig sti:
+(crontab -l 2>/dev/null; echo "*/5 * * * * $(pwd)/scripts/backup.sh >> $(pwd)/backups/backup.log 2>&1") | crontab -
 scripts/install-status-timer.sh  # oppdaterer systemsiden hvert 30. sekund
 ```
+
+   Kjør alt som **samme bruker som kjører løsningen**. På UpCloud er det ofte `root`, og da er det roots crontab og en system-timer som gjelder. Se [Backup](#backup-uten-nedetid).
 
    Valgfritt, men anbefalt: kopi av backup til GCS (`BACKUP_GCS_BUCKET` i `.env`, se [Backup](#backup-uten-nedetid)) og automatisk backup av serveren hos UpCloud.
 
@@ -371,13 +373,25 @@ Skript i `scripts/`:
 
 ### 1. Backup på VM-en hvert 5. minutt
 
+Kjør i deploy-folderen, som den brukeren som kjører løsningen (ofte `root` på UpCloud):
+
 ```Shell
-crontab -e
-# legg til (tilpass stien):
-*/5 * * * * /home/<user>/deploy/scripts/backup.sh >> /home/<user>/deploy/backups/backup.log 2>&1
+mkdir -p backups
+(crontab -l 2>/dev/null; echo "*/5 * * * * $(pwd)/scripts/backup.sh >> $(pwd)/backups/backup.log 2>&1") | crontab -
+crontab -l          # sjekk: linja skal vise den faktiske stien til deploy-folderen
 ```
 
-Sjekk at det virker: `tail backups/backup.log`. Hver linje viser filstørrelse og hvor lang tid dumpen tok.
+Eller `crontab -e` og legg inn linja for hånd, med full sti (f.eks. `/root/deploy/...` hvis repoet ligger under root).
+
+Sjekk at det virker etter 5 minutter: `tail backups/backup.log`. Hver linje viser filstørrelse og hvor lang tid dumpen tok.
+
+`backup.log` lages av cron-linja (`>> …/backup.log`), ikke av skriptet. **Finnes ikke fila, har jobben aldri kjørt:**
+
+1. `crontab -l` viser ikke linja: den er ikke lagt inn, eller lagt inn for en annen bruker (`sudo crontab -e` gir roots crontab, `crontab -e` som vanlig bruker gir brukerens).
+2. Stien i linja finnes ikke på serveren (eksempelet `/home/<user>/deploy` er ikke riktig når repoet ligger et annet sted).
+3. `backups/` mangler eller eies av en annen bruker. Da kan ikke loggfila lages, og skriptet starter aldri. Se `journalctl -u cron --since today`; meldingen `(CRON) info (No MTA installed, discarding output)` betyr dette.
+
+Test uten å vente: kjør kommandoen fra cron-linja for hånd. Den skal lage `backup.log` med en OK-linje.
 Tar en dump mer enn ca. 30 sekunder, bør intervallet økes (f.eks. `*/15`).
 
 Standard oppbevaring på VM-en: alle dumper i 48 timer, én per dag i 30 dager
@@ -420,6 +434,8 @@ crontab -e
 
 Filene havner i `~/langrenn-sprint-backups` (dumper i 7 dager, daglige beholdes).
 
+Kjører løsningen som root på VM-en, er det `root@<domain/ip>:<sti til deploy>/backups` (f.eks. `/root/deploy/backups`): backup-filene kan bare leses av eieren.
+
 ### Restore
 
 På en ny VM eller lokal PC: klon repoet, lag `.env` fra `.env.example` (se [Miljøvariable](#miljøvariable),
@@ -455,12 +471,15 @@ Fila inneholder ingen personopplysninger eller hemmeligheter. Format: se issue #
 container restartet), installer en systemd-timer som oppdaterer fila hvert 30. sekund:
 
 ```Shell
-scripts/install-status-timer.sh          # hvert 30. sekund (spør om sudo én gang for "linger")
+scripts/install-status-timer.sh          # hvert 30. sekund
 scripts/install-status-timer.sh 15       # annet intervall
 scripts/install-status-timer.sh --remove # fjerne
-systemctl --user list-timers langrenn-status.timer   # sjekk at den går
-journalctl --user -u langrenn-status.service         # logg
 ```
+
+Skriptet ser selv hvem som kjører det:
+
+- **root:** system-timer i `/etc/systemd/system`. Sjekk med `systemctl list-timers langrenn-status.timer`, logg med `journalctl -u langrenn-status.service`.
+- **vanlig bruker** (i docker-gruppen): bruker-timer, og spør om sudo én gang for "linger" så den går etter utlogging og omstart. Sjekk med `systemctl --user list-timers langrenn-status.timer`, logg med `journalctl --user -u langrenn-status.service`.
 
 ### Anbefalt i tillegg
 
