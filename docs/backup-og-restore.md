@@ -111,9 +111,10 @@ i feil prosjekt: `gcloud config configurations create langrenn-sprint && gcloud 
 
 På en ny server eller lokal PC: sett opp som i [installasjon.md](installasjon.md) steg 2–3, med
 `INSTANCE_ROLE=standby` (reserve) og egne hemmeligheter. Alle variable må være satt: `restore.sh` kjører
-`check-env.sh` først og stopper ved feil. Så:
+`check-env.sh` først og stopper ved feil. Så, fra deploy-folderen på maskinen du restorer til:
 
 ```Shell
+cd ~/deploy                                       # deploy-folderen (/root/deploy på en server som kjører som root)
 # 1. hent en backup
 scripts/fetch-backup.sh --list                    # fra GCS: krever backup-sa.json og BACKUP_GCS_BUCKET i .env
 f=$(scripts/fetch-backup.sh | tail -n1)           # siste backup til backups/ (eller gi et filnavn fra lista)
