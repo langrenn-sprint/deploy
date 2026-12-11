@@ -3,7 +3,7 @@ services:
     restart: unless-stopped  # start again after a crash or a reboot
     image: ghcr.io/langrenn-sprint/event-service-gui:latest
     ports:
-      # GUI_PORT in .env: 8081 behind nginx (it keeps 8080 for the redirect).
+      # GUI_PORT in .env: 8081 with the https profile (nginx keeps 8080 for the redirect).
       # Long syntax: the short form with a variable breaks "config --no-interpolate"
       # (scripts/_common.sh). A variable host_ip breaks it too, so it is a port only.
       - target: 8080
@@ -211,6 +211,36 @@ services:
       - "photo-service"
       - "race-service"
       - "user-service"
+  nginx:
+    restart: unless-stopped  # start again after a crash or a reboot
+    image: nginx:1.27-alpine
+    # https in front of the GUI, with Let's Encrypt certificates from the certbot service.
+    # Starts only with the profile on, e.g. COMPOSE_PROFILES=https (see docs/https.md).
+    # First certificate: scripts/init-https.sh.
+    profiles: ["https"]
+    ports:
+      - 80:80
+      - 443:443
+      - 8080:8080  # the GUI's old address, redirects to https (GUI_PORT=8081)
+    volumes:
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+    environment:
+      - PUBLIC_HOSTNAME=${PUBLIC_HOSTNAME:-}
+    # Reload every 6 hours to pick up renewed certificates.
+    command: ["/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec /docker-entrypoint.sh nginx -g 'daemon off;'"]
+    depends_on:
+      - "event-service-gui"
+  certbot:
+    restart: unless-stopped  # start again after a crash or a reboot
+    image: certbot/certbot:latest
+    # Renews the certificate when it has less than 30 days left (checks twice a day).
+    profiles: ["https"]
+    volumes:
+      - ./certbot/conf:/etc/letsencrypt
+      - ./certbot/www:/var/www/certbot
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done"]
   mongodb:
     restart: unless-stopped  # start again after a crash or a reboot
     image: mongo:7-jammy

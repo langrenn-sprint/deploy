@@ -9,7 +9,7 @@ som reserve, på en lokal PC.
 | Hva du skal gjøre | Les |
 | --- | --- |
 | Sette opp en ny server eller reserve-PC | [docs/installasjon.md](docs/installasjon.md) |
-| HTTPS med nginx (brukt i produksjon) eller Caddy, brannmur | [docs/https.md](docs/https.md) |
+| HTTPS med nginx og certbot i containere, brannmur | [docs/https.md](docs/https.md) |
 | Fylle ut og forstå `.env` | [docs/miljovariabler.md](docs/miljovariabler.md) og [`.env.example`](.env.example) |
 | Oppdatere tjenester, logger, feilsøking, utviklingsmodus | [docs/drift.md](docs/drift.md) |
 | Backup, pause backup, kopi til sky/PC, restore | [docs/backup-og-restore.md](docs/backup-og-restore.md) |
@@ -19,7 +19,7 @@ som reserve, på en lokal PC.
 
 | Tjeneste | Port på verten | |
 | --- | --- | --- |
-| `event-service-gui` | 8080 (`GUI_PORT`, 8081 bak nginx) | Brukergrensesnittet: arrangement, tidtaking, resultater, live, bilder |
+| `event-service-gui` | 8080 (`GUI_PORT`, 8081 med https) | Brukergrensesnittet: arrangement, tidtaking, resultater, live, bilder |
 | `event-service` | 8082 | API |
 | `user-service` | 8086 | API: innlogging |
 | `race-service` | 8088 | API |
@@ -27,6 +27,7 @@ som reserve, på en lokal PC.
 | `competition-format-service` | 8094 | API |
 | `mongodb` | 27017 (bare fra verten selv) | Database, data i `data/db` |
 | `integration-service` | – | Valgfri: bilder til Google Cloud Storage (`COMPOSE_PROFILES=integration`) |
+| `nginx`, `certbot` | 80, 443 (og 8080) | Valgfri: https foran GUI-et med Let's Encrypt-sertifikat (`COMPOSE_PROFILES=https`) |
 
 Bare GUI-et skal nås utenfra. I produksjon er bare 22, 80 og 443 åpne i brannmuren (se [docs/https.md](docs/https.md)).
 

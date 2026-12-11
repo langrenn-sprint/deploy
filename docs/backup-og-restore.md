@@ -14,8 +14,8 @@ komprimert fil som kan restores på en ny server eller en lokal PC. **Filene inn
 | `restore.sh` | ny server / lokal PC | Restorer en dump inn i `mongodb` |
 
 Backupene ligger på serveren og kopieres automatisk til Google Cloud Storage, så de overlever at serveren
-forsvinner. I tillegg tar UpCloud automatisk backup av hele serveren, som gir tilbake `.env`, nginx og
-sertifikater (det dumpene ikke dekker). En kopi på lokal PC er [valgfri](#valgfritt-kopi-på-lokal-pc).
+forsvinner. I tillegg tar UpCloud automatisk backup av hele serveren, som gir tilbake `.env` og
+sertifikatene i `certbot/` (det dumpene ikke dekker). En kopi på lokal PC er [valgfri](#valgfritt-kopi-på-lokal-pc).
 
 ## Backup på serveren
 

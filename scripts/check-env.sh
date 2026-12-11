@@ -150,6 +150,19 @@ if [[ -n $(env_get BACKUP_GCS_BUCKET) ]]; then
     fi
 fi
 
+# https: nginx + certbot containers (profile https, see docs/https.md).
+if [[ $ACTIVE_SERVICES == *" nginx "* ]]; then
+    hostname=$(env_get PUBLIC_HOSTNAME)
+    [[ -n $hostname ]] || error "the https profile is on but PUBLIC_HOSTNAME is not set"
+    [[ $hostname != *[!a-zA-Z0-9.-]* ]] || error "PUBLIC_HOSTNAME must be a host name, e.g. sprint.example.no"
+    [[ $(env_get GUI_PORT 8080) != 8080 ]] ||
+        error "the https profile is on: set GUI_PORT=8081 (nginx uses 8080 to redirect the old address)"
+    [[ $(env_get SESSION_COOKIE_SECURE false) == true ]] ||
+        warn "the https profile is on but SESSION_COOKIE_SECURE is not true"
+    [[ -f certbot/conf/live/$hostname/fullchain.pem ]] ||
+        warn "no certificate for $hostname yet: run scripts/init-https.sh"
+fi
+
 # Alerting when backups stop (healthchecks.io, see docs/backup-og-restore.md).
 hc_url=$(env_get BACKUP_HEALTHCHECK_URL)
 if [[ -n $hc_url ]]; then
