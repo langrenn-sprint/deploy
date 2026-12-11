@@ -8,7 +8,7 @@ komprimert fil som kan restores på en ny server eller en lokal PC. **Filene inn
 
 | Skript | Kjøres på | Hva |
 | --- | --- | --- |
-| `backup.sh` | serveren (cron) | Dump til `backups/`, siste per dag i `backups/daily/`, rydder gamle filer, laster opp til GCS |
+| `backup.sh` | serveren (cron) | Dump til `backups/`, siste per dag i `backups/daily/`, rydder gamle filer, laster opp til GCS, melder til healthchecks.io |
 | `pull-backups.sh` | lokal PC (cron, valgfritt) | Henter `backups/` fra serveren med rsync over ssh, se [under](#valgfritt-kopi-på-lokal-pc) |
 | `fetch-backup.sh` | ny server / lokal PC | Henter en backup fra Google Cloud Storage (uten `gcloud`) |
 | `restore.sh` | ny server / lokal PC | Restorer en dump inn i `mongodb` |
@@ -60,6 +60,28 @@ rm control/backup.json                                    # slå på igjen
 crontab -l | grep -v 'scripts/backup.sh' | crontab -      # stopp helt (fjerner cron-linja)
 ```
 
+Pause gir ikke varsel. Stoppes backup helt, kommer varsel etter fristen: sett checken på pause i
+healthchecks.io (se [varsling](#varsling-når-backup-stopper)).
+
+### Loggrotasjon
+
+`backup.log` vokser ca. 25 KB i døgnet. Som root, én gang (endre stien hvis deploy-folderen ligger et annet sted):
+
+```Shell
+cat > /etc/logrotate.d/langrenn-sprint-backup <<'CONF'
+/root/deploy/backups/backup.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+}
+CONF
+logrotate -d /etc/logrotate.d/langrenn-sprint-backup   # tørrkjøring: skal ikke vise feil
+```
+
+Cron åpner loggen på nytt ved hver kjøring, så det trengs ingen `copytruncate`.
+
 ## Kopi til Google Cloud Storage
 
 | | |
@@ -106,6 +128,45 @@ gcloud storage buckets add-iam-policy-binding gs://$B --configuration=$C \
 `gcloud` med flere kontoer (jobb og privat): bruk en egen konfigurasjon og `--configuration`, så havner ingenting
 i feil prosjekt: `gcloud config configurations create langrenn-sprint && gcloud auth login`.
 </details>
+
+## Varsling når backup stopper
+
+Ingen leser loggen under et arrangement, så serveren melder fra til [healthchecks.io](https://healthchecks.io)
+etter hver kjøring ("dead man's switch", issue #12). Varsel kommer i Slack og på e-post når:
+
+- en backup feiler (`mongodump`, opplasting til GCS): med ERROR-linja fra loggen
+- det ikke kommer noe ping innen fristen: cron kjører ikke, skriptet henger, eller hele serveren er nede
+
+…og en ny melding når alt er i orden igjen. Pause fra systemsiden gir ikke varsel. Bare status og
+loggmeldingen sendes, aldri data fra databasen.
+
+Oppsett, én gang:
+
+1. Logg inn på healthchecks.io (gratis opptil 20 checks; inviter resten av teamet under prosjektets
+   *Settings → Team*).
+2. *Integrations*: legg til **Slack** (velg kanalen teamet følger med på) og **Email**.
+3. *Add Check*: navn f.eks. `backup <servernavn>`, *Schedule*: period **5 minutes**, grace **10 minutes**.
+   Slå på begge integrasjonene for checken.
+4. Kopier ping-URL-en (`https://hc-ping.com/<uuid>`) og legg den i `.env` på serveren:
+
+```Shell
+echo "BACKUP_HEALTHCHECK_URL=https://hc-ping.com/<uuid>" >> .env
+scripts/check-env.sh
+scripts/backup.sh       # checken skal bli grønn i healthchecks.io
+```
+
+URL-en er hemmelig (alle som har den kan melde at backup er i orden): bare i `.env`, ikke i git eller chat.
+
+Test varslingen (utenom løp):
+
+```Shell
+docker compose stop mongodb && scripts/backup.sh   # varsel med "ERROR mongodump failed"
+docker compose start mongodb && scripts/backup.sh  # "back up"-melding
+```
+
+Når serveren skal være av over tid (mellom sesonger): sett checken på pause i healthchecks.io, ellers kommer
+varsel. Den starter igjen ved neste ping. Feiler pinget selv (nettverk), fortsetter backupen og loggen får en
+`WARNING healthcheck ping failed`-linje.
 
 ## Restore
 

@@ -150,6 +150,13 @@ if [[ -n $(env_get BACKUP_GCS_BUCKET) ]]; then
     fi
 fi
 
+# Alerting when backups stop (healthchecks.io, see docs/backup-og-restore.md).
+hc_url=$(env_get BACKUP_HEALTHCHECK_URL)
+if [[ -n $hc_url ]]; then
+    [[ $hc_url == https://* ]] || error "BACKUP_HEALTHCHECK_URL must start with https://"
+    command -v curl >/dev/null || error "BACKUP_HEALTHCHECK_URL is set but curl is not installed"
+fi
+
 # 6. Anything else docker compose rejects. Its output is dropped: it can quote values.
 if ((errors == 0)) && ! docker compose config -q >/dev/null 2>&1; then
     error "docker compose config fails: run docker compose config -q (it may print values)"
